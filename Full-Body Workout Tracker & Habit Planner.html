@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Full-Body Workout Tracker (2026–2027)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            surface: '#111827',
+            card: '#1a2234',
+            cardBorder: '#28354d',
+            accent: '#10b981',
+            accentHover: '#059669',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base dark styling and smooth scrolling */
+    html, body {
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    @keyframes timerPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+    .timer-active-ring {
+      animation: timerPulse 2s infinite;
+    }
+
+    @keyframes tempoBeat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .tempo-beat {
+      animation: tempoBeat 0.35s ease-out;
+    }
+
+    .progress-fill {
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    input.weight-input {
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      color: #f8fafc;
+    }
+    input.weight-input:focus {
+      outline: none;
+      border-color: #10b981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+
+    /* Hide scrollbar for horizontal date strip while keeping touch scroll */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-48">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-[#0b0f19]/92 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-lg mx-auto px-4 pt-3 pb-3 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h1 class="text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            Full-Body Habit
+          </h1>
+          <div class="flex items-center gap-2 text-xs text-slate-400 font-medium flex-wrap">
+            <span>Tue / Thu / Sat • Dec 2026–Dec 2027</span>
+            <span id="streakBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-[11px]">
+              0 wk streak
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- History Button -->
+          <button id="openHistoryBtn" type="button" title="Session History"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 hover:border-slate-500 text-xs font-bold text-slate-200 active:scale-95 transition">
+            History
+          </button>
+
+          <!-- Session Stopwatch -->
+          <button id="stopwatchBtn" type="button" title="Tap to pause/resume session timer"
+            class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 hover:border-slate-600 px-2.5 py-1.5 rounded-xl transition active:scale-95">
+            <span id="stopwatchDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="sessionClock" class="font-mono text-xs font-bold text-slate-100 tabular-nums">00:00</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Session Date Selector Bar -->
+      <div class="flex items-center gap-1.5">
+        <button id="prevSessionBtn" type="button" aria-label="Previous scheduled session"
+          class="p-2 rounded-xl bg-slate-900 border border-slate-700/80 hover:bg-slate-800 text-slate-200 active:scale-95 transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <div id="dateStrip" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <!-- Populated by JS -->
+        </div>
+
+        <button id="nextSessionBtn" type="button" aria-label="Next scheduled session"
+          class="p-2 rounded-xl bg-slate-900 border border-slate-700/80 hover:bg-slate-800 text-slate-200 active:scale-95 transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+
+        <select id="sessionSelect" aria-label="Jump to scheduled session"
+          class="bg-slate-900 border border-slate-700/80 rounded-xl px-2 py-2 text-xs font-semibold text-slate-200 max-w-[116px] focus:outline-none focus:border-emerald-500">
+        </select>
+      </div>
+
+      <!-- Active Session Status + Tempo Metronome Toggle -->
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="sessionDateTitle" class="font-bold text-white truncate">Sat, Dec 19, 2026</span>
+          <span id="sessionStatusBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 shrink-0">
+            Today
+          </span>
+        </div>
+
+        <button id="tempoToggleBtn" type="button"
+          class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300 hover:border-emerald-500/60 transition active:scale-95">
+          <span id="tempoDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="tempoLabel">Tempo: Off</span>
+        </button>
+      </div>
+
+      <!-- Overall Progress Bar -->
+      <div>
+        <div class="flex items-center justify-between text-xs font-semibold mb-1">
+          <span class="text-slate-300">Progress: <span id="setsCountText" class="text-emerald-400 font-bold">0 / 24 sets</span></span>
+          <span id="progressPercentText" class="text-slate-400 tabular-nums">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="overallProgressBar" class="progress-fill h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Travel / Holiday Note Banner (shown when relevant) -->
+  <div id="travelBanner" class="max-w-lg mx-auto px-4 pt-3 hidden">
+    <div class="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
+      <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+      </svg>
+      <div class="min-w-0">
+        <p id="travelBannerTitle" class="font-bold text-amber-300">Travel / Holiday Window</p>
+        <p id="travelBannerText" class="text-amber-100/90 mt-0.5"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tempo Metronome Live Strip (visible when tempo metronome is ON) -->
+  <div id="tempoStrip" class="max-w-lg mx-auto px-4 pt-3 hidden">
+    <div id="tempoCard" class="rounded-2xl bg-slate-900 border border-emerald-500/40 px-4 py-2.5 flex items-center justify-between gap-3">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">2s Lowering / Pause Tempo</p>
+        <p id="tempoPhaseText" class="text-sm font-extrabold text-white">Ready</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="tempoRepCounter" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">Rep 0</span>
+        <button id="tempoResetBtn" type="button" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content: Exercise Cards -->
+  <main class="max-w-lg mx-auto px-4 pt-3.5 space-y-3.5" id="exerciseList"></main>
+
+  <!-- Footer Actions & Backup Controls -->
+  <section class="max-w-lg mx-auto px-4 pt-6 pb-8 space-y-3">
+    <button id="finishWorkoutBtn" type="button"
+      class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      Finish Session &amp; Summary
+    </button>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <button id="exportJsonBtn" type="button"
+        class="py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-semibold text-xs active:scale-[0.99] transition">
+        Export JSON Backup
+      </button>
+      <label for="importJsonInput"
+        class="py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-semibold text-xs active:scale-[0.99] transition text-center cursor-pointer">
+        Import JSON Backup
+      </label>
+      <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+    </div>
+
+    <button id="resetSessionBtn" type="button"
+      class="w-full py-3 rounded-2xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800 text-slate-400 font-semibold text-xs active:scale-[0.99] transition">
+      Clear Selected Session Sets &amp; Clock
+    </button>
+
+    <p id="storageStatusText" class="text-center text-[11px] text-slate-500">
+      Storage: localStorage v2 + IndexedDB mirror
+    </p>
+  </section>
+
+  <!-- Floating Rest Timer Bar -->
+  <div id="restTimerBar"
+    class="fixed bottom-4 left-0 right-0 z-40 px-4 pointer-events-none translate-y-40 opacity-0 transition-all duration-300 ease-out">
+    <div id="restTimerCard"
+      class="max-w-lg mx-auto bg-slate-900/95 backdrop-blur-lg border border-emerald-500/40 rounded-2xl p-3.5 shadow-2xl shadow-black/70 pointer-events-auto">
+      <div class="flex items-center justify-between gap-3 mb-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Rest Timer</span>
+            <span id="restStatusBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Running</span>
+          </div>
+          <p id="restExerciseLabel" class="text-xs text-slate-300 truncate mt-0.5">Up next: Set 2</p>
+        </div>
+        <div id="restCountdown" class="font-mono text-3xl font-extrabold text-white tabular-nums tracking-tight">
+          01:30
+        </div>
+      </div>
+
+      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-3">
+        <div id="restProgressFill" class="progress-fill h-full bg-emerald-400 rounded-full" style="width: 100%"></div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2">
+        <button id="restMinus15" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold text-sm transition">-15s</button>
+        <button id="restPlus15" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold text-sm transition">+15s</button>
+        <button id="restPauseBtn" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 font-bold text-sm transition">Pause</button>
+        <button id="restSkipBtn" type="button" class="py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 active:scale-95 text-emerald-300 font-bold text-sm transition">Skip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-white">Session History</h2>
+          <p class="text-xs text-slate-400">Compare completed sessions &amp; jump to any date.</p>
+        </div>
+        <button id="closeHistoryBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+          Close
+        </button>
+      </div>
+      <div id="historyList" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Finish Workout Summary Modal -->
+  <div id="summaryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-white">Session Summary</h2>
+          <p id="summaryDateLabel" class="text-xs text-slate-400">Sat, Dec 19, 2026</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-4">
+        <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl p-3 text-center">
+          <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Time</p>
+          <p id="summaryTime" class="font-mono text-lg font-extrabold text-white mt-0.5 tabular-nums">00:00</p>
+        </div>
+        <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl p-3 text-center">
+          <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Sets</p>
+          <p id="summarySets" class="font-mono text-lg font-extrabold text-emerald-400 mt-0.5 tabular-nums">0/24</p>
+        </div>
+        <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl p-3 text-center">
+          <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Target Hits</p>
+          <p id="summaryTargets" class="font-mono text-lg font-extrabold text-amber-300 mt-0.5 tabular-nums">0/8</p>
+        </div>
+      </div>
+
+      <div id="summaryList" class="max-h-52 overflow-y-auto space-y-1.5 pr-1 mb-5"></div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="summaryCloseBtn" type="button" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
+          Back to Log
+        </button>
+        <button id="summaryNextBtn" type="button" class="py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm transition">
+          Next Session
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom In-App Confirmation / Toast Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-5 shadow-2xl">
+      <h3 class="text-lg font-extrabold text-white mb-1.5">Clear Session Sets?</h3>
+      <p class="text-sm text-slate-400 mb-5">
+        This resets completed sets, rep counts, and the stopwatch for the selected date. <strong class="text-slate-200">Saved weights &amp; other sessions stay intact.</strong>
+      </p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="confirmCancelBtn" type="button" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">Cancel</button>
+        <button id="confirmResetBtn" type="button" class="py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition">Clear Sets</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-emerald-500/40 text-xs font-bold text-emerald-300 shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    // Exact 8-exercise Full-Body Routine
+    const EXERCISES = [
+      {
+        id: 'bench',
+        name: 'Standard Bench Press',
+        sets: 3,
+        minReps: 10,
+        targetReps: 12,
+        repsLabel: '3×10–12',
+        rest: 90,
+        muscle: 'Chest / Triceps',
+        cue: 'Position horizontal handles at mid-chest, lower ~2s with a brief pause, press to full (not locked) extension.'
+      },
+      {
+        id: 'lat',
+        name: 'Lat Pull-Down',
+        sets: 3,
+        minReps: 10,
+        targetReps: 12,
+        repsLabel: '3×10–12',
+        rest: 90,
+        muscle: 'Upper Back / Lats',
+        cue: 'Lock thighs under the pad, pull bar to upper chest by driving elbows down, control the 2s return.'
+      },
+      {
+        id: 'leg_ext',
+        name: 'Leg Extension',
+        sets: 3,
+        minReps: 12,
+        targetReps: 12,
+        repsLabel: '3×12',
+        rest: 60,
+        muscle: 'Quads',
+        cue: 'Align knees with the seat pivot, extend smoothly, pause at top, lower in 2s without swinging.'
+      },
+      {
+        id: 'leg_curl',
+        name: 'Standing Leg Curl',
+        sets: 3,
+        minReps: 12,
+        targetReps: 12,
+        repsLabel: '3×12 / leg',
+        rest: 60,
+        muscle: 'Hamstrings',
+        cue: 'Brace hands on handles, keep hips square, curl heel toward glutes, 2s controlled lowering per leg.'
+      },
+      {
+        id: 'upright',
+        name: 'Upright Row',
+        sets: 3,
+        minReps: 10,
+        targetReps: 12,
+        repsLabel: '3×10–12',
+        rest: 60,
+        muscle: 'Shoulders',
+        cue: 'Pull bar up to upper chest with elbows leading; keep shoulders relaxed and stop if wrists pinch.'
+      },
+      {
+        id: 'tricep',
+        name: 'Tricep Push-Down',
+        sets: 3,
+        minReps: 12,
+        targetReps: 12,
+        repsLabel: '2–3×12',
+        rest: 60,
+        muscle: 'Triceps',
+        cue: 'Pin elbows to ribs, press down to full lockout, pause briefly, return smoothly in 2s.'
+      },
+      {
+        id: 'bicep',
+        name: 'Bicep Curl',
+        sets: 3,
+        minReps: 12,
+        targetReps: 12,
+        repsLabel: '2–3×12',
+        rest: 60,
+        muscle: 'Biceps',
+        cue: 'Keep elbows anchored near your sides, curl up without torso swing, lower in 2s.'
+      },
+      {
+        id: 'crunch',
+        name: 'Abdominal Crunch',
+        sets: 3,
+        minReps: 12,
+        targetReps: 15,
+        repsLabel: '3×12–15',
+        rest: 60,
+        muscle: 'Core / Abs',
+        cue: 'Keep lower back pressed against the pad, curl ribs toward pelvis, exhale on crunch.'
+      }
+    ];
+
+    // Travel / Holiday windows
+    const TRAVEL_NOTES = [
+      {
+        start: '2026-12-21',
+        end: '2026-12-22',
+        title: 'Midori Clark Hotel Trip (Dec 21–22)',
+        text: 'Travel window — if hotel gym is limited, keep the Tue Dec 22 habit alive with bodyweight/hotel swaps or resume full weights Thu Dec 24.'
+      },
+      {
+        start: '2026-12-27',
+        end: '2026-12-28',
+        title: 'Seda BGC Stay (Dec 27–28)',
+        text: 'Holiday/staycation window — light mobility or short session counts as keeping the streak; full routine resumes Tue Dec 29.'
+      }
+    ];
+
+    const SCHEMA_VERSION = 2;
+    const LS_KEY = 'fullbody_habit_v2';
+    const IDB_NAME = 'FullBodyHabitDB';
+    const IDB_STORE = 'state_store';
+    const IDB_RECORD_KEY = 'primary_v2';
+
+    // Generate Tue (2), Thu (4), Sat (6) dates from 2026-12-19 through 2027-12-31
+    function buildScheduleDates() {
+      const dates = [];
+      const cursor = new Date(2026, 11, 19); // Dec 19, 2026 (Saturday)
+      const end = new Date(2027, 11, 31);    // Dec 31, 2027
+      while (cursor <= end) {
+        const dow = cursor.getDay();
+        if (dow === 2 || dow === 4 || dow === 6) {
+          dates.push(toIsoDate(cursor));
+        }
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return dates;
+    }
+
+    function toIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatShortDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function formatLongDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    const SCHEDULE_DATES = buildScheduleDates();
+    const DEFAULT_START_DATE = SCHEDULE_DATES.includes('2026-12-19') ? '2026-12-19' : SCHEDULE_DATES[0];
+
+    function createEmptySession(dateIso, carryoverWeights = {}) {
+      const exercises = {};
+      EXERCISES.forEach(ex => {
+        exercises[ex.id] = {
+          weight: carryoverWeights[ex.id] || '',
+          setsDone: Array(ex.sets).fill(false),
+          reps: Array(ex.sets).fill(ex.targetReps),
+          cueOpen: false
+        };
+      });
+      return {
+        date: dateIso,
+        elapsedSeconds: 0,
+        finished: false,
+        exercises
+      };
+    }
+
+    let dbState = {
+      version: SCHEMA_VERSION,
+      selectedDate: DEFAULT_START_DATE,
+      sessions: {} // { [isoDate]: SessionObj }
+    };
+
+    let stopwatchRunning = true;
+    let stopwatchIntervalId = null;
+    let audioCtx = null;
+
+    // Rest timer state
+    let restTimer = {
+      active: false,
+      paused: false,
+      totalSeconds: 60,
+      remainingSeconds: 60,
+      label: '',
+      intervalId: null
+    };
+
+    // Tempo metronome state (2s lowering, 0.5s pause, 1s press/up)
+    let tempo = {
+      enabled: false,
+      rep: 0,
+      phaseIndex: 0,
+      intervalId: null,
+      phases: [
+        { label: 'Lowering (2s)', durationMs: 2000, tone: 440 },
+        { label: 'Pause (0.5s)', durationMs: 500, tone: 523.25 },
+        { label: 'Press / Curl (1s)', durationMs: 1000, tone: 659.25 }
+      ]
+    };
+
+    // IndexedDB helpers
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveToIDB(payload) {
+      try {
+        const db = await openIDB();
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(payload, IDB_RECORD_KEY);
+      } catch (e) {
+        // Fallback already in localStorage
+      }
+    }
+
+    async function loadFromIDB() {
+      try {
+        const db = await openIDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(IDB_RECORD_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function normalizeState(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const normalized = {
+        version: SCHEMA_VERSION,
+        selectedDate: SCHEDULE_DATES.includes(raw.selectedDate) ? raw.selectedDate : DEFAULT_START_DATE,
+        sessions: {}
+      };
+      if (raw.sessions && typeof raw.sessions === 'object') {
+        Object.entries(raw.sessions).forEach(([dateKey, sess]) => {
+          const base = createEmptySession(dateKey);
+          base.elapsedSeconds = typeof sess?.elapsedSeconds === 'number' ? sess.elapsedSeconds : 0;
+          base.finished = Boolean(sess?.finished);
+          EXERCISES.forEach(ex => {
+            const exRaw = sess?.exercises?.[ex.id] || {};
+            base.exercises[ex.id] = {
+              weight: typeof exRaw.weight === 'string' ? exRaw.weight : '',
+              setsDone: Array.isArray(exRaw.setsDone) && exRaw.setsDone.length === ex.sets
+                ? exRaw.setsDone.map(Boolean)
+                : Array(ex.sets).fill(false),
+              reps: Array.isArray(exRaw.reps) && exRaw.reps.length === ex.sets
+                ? exRaw.reps.map(n => Math.max(0, parseInt(n, 10) || 0))
+                : Array(ex.sets).fill(ex.targetReps),
+              cueOpen: Boolean(exRaw.cueOpen)
+            };
+          });
+          normalized.sessions[dateKey] = base;
+        });
+      }
+      return normalized;
+    }
+
+    async function loadPersistentState() {
+      let parsed = null;
+      try {
+        const rawLs = localStorage.getItem(LS_KEY);
+        if (rawLs) parsed = normalizeState(JSON.parse(rawLs));
+      } catch (e) {
+        parsed = null;
+      }
+
+      if (!parsed) {
+        const idbRaw = await loadFromIDB();
+        if (idbRaw) {
+          parsed = normalizeState(idbRaw);
+          document.getElementById('storageStatusText').textContent = 'Storage: Recovered from IndexedDB mirror';
+        }
+      }
+
+      if (parsed) {
+        dbState = parsed;
+      }
+      ensureSessionExists(dbState.selectedDate);
+    }
+
+    function persistState() {
+      const payload = JSON.stringify(dbState);
+      try {
+        localStorage.setItem(LS_KEY, payload);
+      } catch (e) {
+        console.warn('localStorage write failed:', e);
+      }
+      saveToIDB(dbState);
+    }
+
+    // Find most recent previous session weights for carryover
+    function getCarryoverWeights(targetDateIso) {
+      const idx = SCHEDULE_DATES.indexOf(targetDateIso);
+      const weights = {};
+      for (let i = idx - 1; i >= 0; i--) {
+        const prev = dbState.sessions[SCHEDULE_DATES[i]];
+        if (!prev) continue;
+        EXERCISES.forEach(ex => {
+          if (!weights[ex.id] && prev.exercises[ex.id]?.weight?.trim()) {
+            weights[ex.id] = prev.exercises[ex.id].weight.trim();
+          }
+        });
+        if (Object.keys(weights).length === EXERCISES.length) break;
+      }
+      return weights;
+    }
+
+    function ensureSessionExists(dateIso) {
+      if (!dbState.sessions[dateIso]) {
+        const carryover = getCarryoverWeights(dateIso);
+        dbState.sessions[dateIso] = createEmptySession(dateIso, carryover);
+      }
+      return dbState.sessions[dateIso];
+    }
+
+    function currentSession() {
+      return ensureSessionExists(dbState.selectedDate);
+    }
+
+    // Toast helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function formatTime(totalSec) {
+      const sec = Math.max(0, Math.floor(totalSec));
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playTone(freq = 587.33, duration = 0.22, volume = 0.12) {
+      try {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function playRestChime() {
+      unlockAudio();
+      playTone(587.33, 0.28, 0.16);
+      setTimeout(() => playTone(880, 0.36, 0.16), 210);
+      if (navigator.vibrate) navigator.vibrate([120, 80, 180]);
+    }
+
+    // Tempo metronome controls
+    function toggleTempo() {
+      unlockAudio();
+      tempo.enabled = !tempo.enabled;
+      const strip = document.getElementById('tempoStrip');
+      const dot = document.getElementById('tempoDot');
+      const label = document.getElementById('tempoLabel');
+
+      if (tempo.enabled) {
+        strip.classList.remove('hidden');
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        label.textContent = 'Tempo: On';
+        runTempoStep();
+      } else {
+        strip.classList.add('hidden');
+        dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        label.textContent = 'Tempo: Off';
+        if (tempo.intervalId) clearTimeout(tempo.intervalId);
+        tempo.intervalId = null;
+      }
+    }
+
+    function runTempoStep() {
+      if (!tempo.enabled) return;
+      const phase = tempo.phases[tempo.phaseIndex];
+      if (tempo.phaseIndex === 0) tempo.rep += 1;
+
+      document.getElementById('tempoPhaseText').textContent = phase.label;
+      document.getElementById('tempoRepCounter').textContent = `Rep ${tempo.rep}`;
+      const card = document.getElementById('tempoCard');
+      card.classList.remove('tempo-beat');
+      void card.offsetWidth;
+      card.classList.add('tempo-beat');
+      playTone(phase.tone, 0.1, 0.07);
+
+      tempo.intervalId = setTimeout(() => {
+        tempo.phaseIndex = (tempo.phaseIndex + 1) % tempo.phases.length;
+        runTempoStep();
+      }, phase.durationMs);
+    }
+
+    function resetTempo() {
+      tempo.rep = 0;
+      tempo.phaseIndex = 0;
+      document.getElementById('tempoRepCounter').textContent = 'Rep 0';
+      document.getElementById('tempoPhaseText').textContent = 'Ready';
+    }
+
+    // Session stopwatch
+    function startStopwatchLoop() {
+      if (stopwatchIntervalId) clearInterval(stopwatchIntervalId);
+      stopwatchIntervalId = setInterval(() => {
+        if (stopwatchRunning) {
+          const sess = currentSession();
+          sess.elapsedSeconds += 1;
+          document.getElementById('sessionClock').textContent = formatTime(sess.elapsedSeconds);
+          if (sess.elapsedSeconds % 5 === 0) persistState();
+        }
+      }, 1000);
+    }
+
+    function updateStopwatchUI() {
+      const sess = currentSession();
+      document.getElementById('sessionClock').textContent = formatTime(sess.elapsedSeconds);
+      document.getElementById('stopwatchDot').className = stopwatchRunning
+        ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse'
+        : 'w-2 h-2 rounded-full bg-amber-400';
+    }
+
+    // Compute weekly streak (consecutive scheduled weeks with >=1 completed set)
+    function computeStreakWeeks() {
+      const weekMap = new Map();
+      Object.entries(dbState.sessions).forEach(([iso, sess]) => {
+        const hasSets = EXERCISES.some(ex => sess.exercises[ex.id]?.setsDone?.some(Boolean));
+        if (!hasSets) return;
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const day = dt.getDay();
+        const monday = new Date(dt);
+        monday.setDate(dt.getDate() - ((day + 6) % 7));
+        weekMap.set(toIsoDate(monday), true);
+      });
+
+      const [sy, sm, sd] = dbState.selectedDate.split('-').map(Number);
+      const cur = new Date(sy, sm - 1, sd);
+      const curMonday = new Date(cur);
+      curMonday.setDate(cur.getDate() - ((cur.getDay() + 6) % 7));
+
+      let streak = 0;
+      const probe = new Date(curMonday);
+      while (weekMap.has(toIsoDate(probe))) {
+        streak += 1;
+        probe.setDate(probe.getDate() - 7);
+      }
+      return streak;
+    }
+
+    // Travel banner check
+    function updateTravelBanner() {
+      const banner = document.getElementById('travelBanner');
+      const iso = dbState.selectedDate;
+      const match = TRAVEL_NOTES.find(n => iso >= n.start && iso <= n.end);
+      if (match) {
+        document.getElementById('travelBannerTitle').textContent = match.title;
+        document.getElementById('travelBannerText').textContent = match.text;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    // Render date strip + dropdown
+    function renderDateControls() {
+      const strip = document.getElementById('dateStrip');
+      const select = document.getElementById('sessionSelect');
+      const idx = SCHEDULE_DATES.indexOf(dbState.selectedDate);
+      const startIdx = Math.max(0, idx - 2);
+      const visibleDates = SCHEDULE_DATES.slice(startIdx, startIdx + 7);
+
+      strip.innerHTML = visibleDates.map(iso => {
+        const active = iso === dbState.selectedDate;
+        const sess = dbState.sessions[iso];
+        const doneSets = sess
+          ? EXERCISES.reduce((sum, ex) => sum + (sess.exercises[ex.id]?.setsDone?.filter(Boolean).length || 0), 0)
+          : 0;
+        const totalSets = EXERCISES.reduce((s, e) => s + e.sets, 0);
+        const completed = sess?.finished || doneSets === totalSets;
+
+        return `
+          <button type="button" data-date="${iso}"
+            class="date-pill shrink-0 px-2.5 py-1.5 rounded-xl border text-left transition active:scale-95 ${
+              active
+                ? 'bg-emerald-500 text-slate-950 border-emerald-300 font-extrabold'
+                : completed
+                  ? 'bg-emerald-950/50 text-emerald-300 border-emerald-500/40 font-semibold'
+                  : 'bg-slate-900 text-slate-300 border-slate-700/80 font-semibold'
+            }">
+            <div class="text-[11px] leading-tight">${formatShortDate(iso)}</div>
+            <div class="text-[9px] opacity-80">${completed ? 'Done' : doneSets > 0 ? `${doneSets}/${totalSets}` : 'Upcoming'}</div>
+          </button>
+        `;
+      }).join('');
+
+      strip.querySelectorAll('.date-pill').forEach(btn => {
+        btn.addEventListener('click', () => selectSessionDate(btn.dataset.date));
+      });
+
+      // Populate dropdown around current index for fast navigation
+      const optStart = Math.max(0, idx - 15);
+      const optEnd = Math.min(SCHEDULE_DATES.length, idx + 35);
+      select.innerHTML = SCHEDULE_DATES.slice(optStart, optEnd).map(iso =>
+        `<option value="${iso}" ${iso === dbState.selectedDate ? 'selected' : ''}>${formatShortDate(iso)}</option>`
+      ).join('');
+
+      document.getElementById('sessionDateTitle').textContent = formatLongDate(dbState.selectedDate);
+      const badge = document.getElementById('sessionStatusBadge');
+      const sess = currentSession();
+      if (dbState.selectedDate === DEFAULT_START_DATE) {
+        badge.textContent = 'Start / Today';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 shrink-0';
+      } else if (sess.finished) {
+        badge.textContent = 'Completed';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-teal-500/20 text-teal-300 shrink-0';
+      } else {
+        badge.textContent = 'Scheduled';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-slate-800 text-slate-300 shrink-0';
+      }
+
+      document.getElementById('streakBadge').textContent = `${computeStreakWeeks()} wk streak`;
+    }
+
+    function selectSessionDate(iso) {
+      if (!SCHEDULE_DATES.includes(iso)) return;
+      dbState.selectedDate = iso;
+      ensureSessionExists(iso);
+      persistState();
+      updateStopwatchUI();
+      updateTravelBanner();
+      renderDateControls();
+      renderExercises();
+      updateOverallProgress();
+    }
+
+    // Parse numeric weight for quick +/- stepper
+    function stepWeight(exId, delta) {
+      const sess = currentSession();
+      const raw = (sess.exercises[exId].weight || '').trim();
+      const match = raw.match(/-?\d+(\.\d+)?/);
+      const suffix = raw.replace(/-?\d+(\.\d+)?/, '').trim();
+      const currentNum = match ? parseFloat(match[0]) : 0;
+      const nextNum = Math.max(0, +(currentNum + delta).toFixed(1));
+      sess.exercises[exId].weight = suffix ? `${nextNum} ${suffix}` : `${nextNum}`;
+      persistState();
+      renderExercises();
+    }
+
+    // Update top progress bar
+    function updateOverallProgress() {
+      const sess = currentSession();
+      const totalSets = EXERCISES.reduce((sum, ex) => sum + ex.sets, 0);
+      const doneSets = EXERCISES.reduce((sum, ex) => sum + sess.exercises[ex.id].setsDone.filter(Boolean).length, 0);
+      const pct = totalSets === 0 ? 0 : Math.round((doneSets / totalSets) * 100);
+      document.getElementById('setsCountText').textContent = `${doneSets} / ${totalSets} sets`;
+      document.getElementById('progressPercentText').textContent = `${pct}%`;
+      document.getElementById('overallProgressBar').style.width = `${pct}%`;
+    }
+
+    // Rest timer controls
+    function startRestTimer(seconds, label) {
+      if (restTimer.intervalId) clearInterval(restTimer.intervalId);
+      restTimer.active = true;
+      restTimer.paused = false;
+      restTimer.totalSeconds = seconds;
+      restTimer.remainingSeconds = seconds;
+      restTimer.label = label;
+      renderRestTimer();
+
+      restTimer.intervalId = setInterval(() => {
+        if (!restTimer.paused && restTimer.active) {
+          restTimer.remainingSeconds -= 1;
+          if (restTimer.remainingSeconds <= 0) {
+            restTimer.remainingSeconds = 0;
+            clearInterval(restTimer.intervalId);
+            restTimer.intervalId = null;
+            playRestChime();
+            document.getElementById('restStatusBadge').textContent = 'Done!';
+            document.getElementById('restStatusBadge').className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950';
+            document.getElementById('restExerciseLabel').textContent = 'Break over — ready for next set!';
+            document.getElementById('restCountdown').textContent = '00:00';
+            document.getElementById('restProgressFill').style.width = '0%';
+            setTimeout(() => {
+              if (restTimer.remainingSeconds === 0 && restTimer.active) hideRestTimer();
+            }, 3500);
+            return;
+          }
+          updateRestTimerDisplay();
+        }
+      }, 1000);
+    }
+
+    function updateRestTimerDisplay() {
+      document.getElementById('restCountdown').textContent = formatTime(restTimer.remainingSeconds);
+      const pct = restTimer.totalSeconds > 0
+        ? Math.min(100, Math.max(0, (restTimer.remainingSeconds / restTimer.totalSeconds) * 100))
+        : 0;
+      document.getElementById('restProgressFill').style.width = `${pct}%`;
+      const badge = document.getElementById('restStatusBadge');
+      const pauseBtn = document.getElementById('restPauseBtn');
+      if (restTimer.paused) {
+        badge.textContent = 'Paused';
+        badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300';
+        pauseBtn.textContent = 'Resume';
+      } else {
+        badge.textContent = 'Running';
+        badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300';
+        pauseBtn.textContent = 'Pause';
+      }
+    }
+
+    function renderRestTimer() {
+      const bar = document.getElementById('restTimerBar');
+      const card = document.getElementById('restTimerCard');
+      document.getElementById('restExerciseLabel').textContent = restTimer.label;
+      updateRestTimerDisplay();
+      bar.classList.remove('translate-y-40', 'opacity-0');
+      bar.classList.add('translate-y-0', 'opacity-100');
+      card.classList.add('timer-active-ring');
+    }
+
+    function hideRestTimer() {
+      if (restTimer.intervalId) clearInterval(restTimer.intervalId);
+      restTimer.intervalId = null;
+      restTimer.active = false;
+      const bar = document.getElementById('restTimerBar');
+      const card = document.getElementById('restTimerCard');
+      bar.classList.add('translate-y-40', 'opacity-0');
+      bar.classList.remove('translate-y-0', 'opacity-100');
+      card.classList.remove('timer-active-ring');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // Render all 8 exercise cards
+    function renderExercises() {
+      const container = document.getElementById('exerciseList');
+      const sess = currentSession();
+      const carryover = getCarryoverWeights(dbState.selectedDate);
+      container.innerHTML = '';
+
+      EXERCISES.forEach((ex, idx) => {
+        const exState = sess.exercises[ex.id];
+        const allDone = exState.setsDone.every(Boolean);
+        const hitTargetAll = exState.setsDone.every((done, i) => done && (exState.reps[i] >= ex.targetReps));
+        const hasCarryover = Boolean(carryover[ex.id]) && exState.weight.trim() === carryover[ex.id];
+
+        const card = document.createElement('article');
+        card.className = `rounded-2xl border p-4 transition-all duration-200 ${
+          allDone ? 'bg-emerald-950/25 border-emerald-500/40' : 'bg-card border-cardBorder'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                  allDone ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-300'
+                }">${idx + 1}</span>
+                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">${ex.muscle}</span>
+                ${hitTargetAll ? `
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300">
+                    + Overload Ready
+                  </span>
+                ` : ''}
+              </div>
+              <h2 class="text-base font-bold text-white leading-snug ${allDone ? 'line-through text-emerald-200/80' : ''}">
+                ${ex.name}
+              </h2>
+            </div>
+            <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/80 text-slate-300">
+              Rest ${ex.rest}s
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
+            <span>Target: <strong class="text-slate-200">${ex.repsLabel}</strong></span>
+            <button type="button" data-cue-ex="${ex.id}" class="cue-toggle-btn text-emerald-400 hover:text-emerald-300 font-semibold">
+              ${exState.cueOpen ? 'Hide Cue' : 'Form Cue'}
+            </button>
+          </div>
+
+          ${exState.cueOpen ? `
+            <div class="mb-3 rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2 text-xs text-slate-300 leading-relaxed">
+              ${ex.cue}
+            </div>
+          ` : ''}
+
+          <!-- Per-set Toggle + Rep Counter + Hit Target -->
+          <div class="space-y-2 mb-3">
+            ${exState.setsDone.map((done, sIdx) => `
+              <div class="flex items-center gap-2 bg-slate-900/75 border border-slate-800 rounded-xl p-1.5">
+                <button type="button" data-ex-id="${ex.id}" data-set-idx="${sIdx}"
+                  class="set-toggle-btn px-3 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 transition active:scale-95 shrink-0 ${
+                    done ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  }">
+                  ${done ? '✓' : '○'} Set ${sIdx + 1}
+                </button>
+
+                <div class="flex items-center gap-1 flex-1 justify-center">
+                  <button type="button" data-rep-ex="${ex.id}" data-rep-idx="${sIdx}" data-delta="-1"
+                    class="rep-step-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">−</button>
+                  <span class="font-mono text-xs font-extrabold text-white min-w-[54px] text-center tabular-nums">
+                    ${exState.reps[sIdx]} reps
+                  </span>
+                  <button type="button" data-rep-ex="${ex.id}" data-rep-idx="${sIdx}" data-delta="1"
+                    class="rep-step-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">+</button>
+                </div>
+
+                <button type="button" data-target-ex="${ex.id}" data-target-idx="${sIdx}"
+                  class="hit-target-btn px-2.5 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-bold text-[11px] shrink-0">
+                  Hit ${ex.targetReps}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Weight / Plate Carryover & Stepper -->
+          <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80">
+            <div class="min-w-0">
+              <label for="weight-${ex.id}" class="text-xs font-semibold text-slate-400 block">Weight / Plate</label>
+              ${hasCarryover ? `<span class="text-[10px] text-teal-400 font-medium">Carried from last session</span>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-wstep-ex="${ex.id}" data-wdelta="-2.5"
+                class="w-step-btn px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 hover:bg-slate-800">-2.5</button>
+              <input id="weight-${ex.id}" type="text" inputmode="decimal" data-weight-ex="${ex.id}"
+                value="${escapeHtml(exState.weight)}" placeholder="e.g. 20 kg"
+                class="weight-input w-24 text-right text-xs font-semibold px-2.5 py-1.5 rounded-lg" />
+              <button type="button" data-wstep-ex="${ex.id}" data-wdelta="2.5"
+                class="w-step-btn px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 hover:bg-slate-800">+2.5</button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      // Bind cue toggles
+      container.querySelectorAll('.cue-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const exId = btn.dataset.cueEx;
+          sess.exercises[exId].cueOpen = !sess.exercises[exId].cueOpen;
+          persistState();
+          renderExercises();
+        });
+      });
+
+      // Bind set toggles
+      container.querySelectorAll('.set-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          unlockAudio();
+          const exId = btn.dataset.exId;
+          const sIdx = parseInt(btn.dataset.setIdx, 10);
+          const ex = EXERCISES.find(e => e.id === exId);
+          const wasDone = sess.exercises[exId].setsDone[sIdx];
+          sess.exercises[exId].setsDone[sIdx] = !wasDone;
+          persistState();
+          renderExercises();
+          updateOverallProgress();
+          renderDateControls();
+
+          if (!wasDone && ex) {
+            const label = sIdx + 2 <= ex.sets
+              ? `Next: ${ex.name} (Set ${sIdx + 2})`
+              : `Done with ${ex.name}! Rest before next move`;
+            startRestTimer(ex.rest, label);
+          }
+        });
+      });
+
+      // Bind rep steppers
+      container.querySelectorAll('.rep-step-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const exId = btn.dataset.repEx;
+          const sIdx = parseInt(btn.dataset.repIdx, 10);
+          const delta = parseInt(btn.dataset.delta, 10);
+          sess.exercises[exId].reps[sIdx] = Math.max(0, (sess.exercises[exId].reps[sIdx] || 0) + delta);
+          persistState();
+          renderExercises();
+        });
+      });
+
+      // Bind Hit Target buttons
+      container.querySelectorAll('.hit-target-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          unlockAudio();
+          const exId = btn.dataset.targetEx;
+          const sIdx = parseInt(btn.dataset.targetIdx, 10);
+          const ex = EXERCISES.find(e => e.id === exId);
+          sess.exercises[exId].reps[sIdx] = ex.targetReps;
+          const wasDone = sess.exercises[exId].setsDone[sIdx];
+          sess.exercises[exId].setsDone[sIdx] = true;
+          persistState();
+          renderExercises();
+          updateOverallProgress();
+          renderDateControls();
+          if (!wasDone) {
+            startRestTimer(ex.rest, `Hit ${ex.targetReps} on ${ex.name}! Rest now`);
+          }
+        });
+      });
+
+      // Bind weight inputs & steppers
+      container.querySelectorAll('.weight-input').forEach(input => {
+        input.addEventListener('input', e => {
+          sess.exercises[e.target.dataset.weightEx].weight = e.target.value;
+          persistState();
+        });
+      });
+
+      container.querySelectorAll('.w-step-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stepWeight(btn.dataset.wstepEx, parseFloat(btn.dataset.wdelta));
+        });
+      });
+    }
+
+    // History Modal
+    function openHistoryModal() {
+      const list = document.getElementById('historyList');
+      const entries = Object.entries(dbState.sessions)
+        .filter(([, sess]) => sess.finished || EXERCISES.some(ex => sess.exercises[ex.id]?.setsDone?.some(Boolean)))
+        .sort((a, b) => b[0].localeCompare(a[0]));
+
+      if (entries.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">No logged sessions yet. Complete a set to record history.</p>`;
+      } else {
+        list.innerHTML = entries.map(([iso, sess]) => {
+          const totalSets = EXERCISES.reduce((s, e) => s + e.sets, 0);
+          const doneSets = EXERCISES.reduce((s, e) => s + sess.exercises[e.id].setsDone.filter(Boolean).length, 0);
+          return `
+            <button type="button" data-jump-date="${iso}"
+              class="jump-history-btn w-full text-left p-3 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/70 flex items-center justify-between gap-2">
+              <div>
+                <p class="text-sm font-bold text-white">${formatLongDate(iso)}</p>
+                <p class="text-[11px] text-slate-400">Duration: ${formatTime(sess.elapsedSeconds)} • ${sess.finished ? 'Finished' : 'In Progress'}</p>
+              </div>
+              <span class="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300">
+                ${doneSets}/${totalSets}
+              </span>
+            </button>
+          `;
+        }).join('');
+
+        list.querySelectorAll('.jump-history-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            closeModal('historyModal');
+            selectSessionDate(btn.dataset.jumpDate);
+          });
+        });
+      }
+      openModal('historyModal');
+    }
+
+    // Summary Modal
+    function openSummaryModal() {
+      const sess = currentSession();
+      sess.finished = true;
+      persistState();
+      renderDateControls();
+
+      const totalSets = EXERCISES.reduce((s, e) => s + e.sets, 0);
+      const doneSets = EXERCISES.reduce((s, e) => s + sess.exercises[e.id].setsDone.filter(Boolean).length, 0);
+      const overloadMoves = EXERCISES.filter(ex =>
+        sess.exercises[ex.id].setsDone.every((d, i) => d && sess.exercises[ex.id].reps[i] >= ex.targetReps)
+      ).length;
+
+      document.getElementById('summaryDateLabel').textContent = formatLongDate(dbState.selectedDate);
+      document.getElementById('summaryTime').textContent = formatTime(sess.elapsedSeconds);
+      document.getElementById('summarySets').textContent = `${doneSets}/${totalSets}`;
+      document.getElementById('summaryTargets').textContent = `${overloadMoves}/${EXERCISES.length}`;
+
+      document.getElementById('summaryList').innerHTML = EXERCISES.map(ex => {
+        const exS = sess.exercises[ex.id];
+        const done = exS.setsDone.filter(Boolean).length;
+        const w = exS.weight?.trim() || '—';
+        return `
+          <div class="flex items-center justify-between bg-slate-800/60 border border-slate-700/50 rounded-xl px-3 py-2 text-xs">
+            <div class="min-w-0 pr-2">
+              <p class="font-semibold text-slate-200 truncate">${ex.name}</p>
+              <p class="text-slate-400">Weight: <span class="text-slate-300">${escapeHtml(w)}</span></p>
+            </div>
+            <span class="font-mono font-bold px-2 py-0.5 rounded-md ${done === ex.sets ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}">
+              ${done}/${ex.sets}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      openModal('summaryModal');
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // Export / Import JSON backup
+    function exportJsonBackup() {
+      const blob = new Blob([JSON.stringify(dbState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `workout-habit-backup-${dbState.selectedDate}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup exported');
+    }
+
+    function importJsonBackup(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = normalizeState(JSON.parse(reader.result));
+          if (!parsed) throw new Error('Invalid format');
+          dbState = parsed;
+          ensureSessionExists(dbState.selectedDate);
+          persistState();
+          renderDateControls();
+          updateTravelBanner();
+          updateStopwatchUI();
+          updateOverallProgress();
+          renderExercises();
+          showToast('Backup restored');
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadPersistentState();
+      renderDateControls();
+      updateTravelBanner();
+      updateStopwatchUI();
+      updateOverallProgress();
+      renderExercises();
+      startStopwatchLoop();
+
+      // Date navigation
+      document.getElementById('prevSessionBtn').addEventListener('click', () => {
+        const idx = SCHEDULE_DATES.indexOf(dbState.selectedDate);
+        if (idx > 0) selectSessionDate(SCHEDULE_DATES[idx - 1]);
+      });
+
+      document.getElementById('nextSessionBtn').addEventListener('click', () => {
+        const idx = SCHEDULE_DATES.indexOf(dbState.selectedDate);
+        if (idx < SCHEDULE_DATES.length - 1) selectSessionDate(SCHEDULE_DATES[idx + 1]);
+      });
+
+      document.getElementById('sessionSelect').addEventListener('change', e => {
+        selectSessionDate(e.target.value);
+      });
+
+      // Stopwatch toggle
+      document.getElementById('stopwatchBtn').addEventListener('click', () => {
+        stopwatchRunning = !stopwatchRunning;
+        updateStopwatchUI();
+      });
+
+      // Tempo metronome
+      document.getElementById('tempoToggleBtn').addEventListener('click', toggleTempo);
+      document.getElementById('tempoResetBtn').addEventListener('click', resetTempo);
+
+      // Rest timer controls
+      document.getElementById('restMinus15').addEventListener('click', () => {
+        if (!restTimer.active) return;
+        restTimer.remainingSeconds = Math.max(0, restTimer.remainingSeconds - 15);
+        updateRestTimerDisplay();
+      });
+      document.getElementById('restPlus15').addEventListener('click', () => {
+        if (!restTimer.active) return;
+        restTimer.remainingSeconds += 15;
+        if (restTimer.remainingSeconds > restTimer.totalSeconds) restTimer.totalSeconds = restTimer.remainingSeconds;
+        updateRestTimerDisplay();
+      });
+      document.getElementById('restPauseBtn').addEventListener('click', () => {
+        if (!restTimer.active) return;
+        restTimer.paused = !restTimer.paused;
+        updateRestTimerDisplay();
+      });
+      document.getElementById('restSkipBtn').addEventListener('click', hideRestTimer);
+
+      // History & Summary modals
+      document.getElementById('openHistoryBtn').addEventListener('click', openHistoryModal);
+      document.getElementById('closeHistoryBtn').addEventListener('click', () => closeModal('historyModal'));
+
+      document.getElementById('finishWorkoutBtn').addEventListener('click', () => {
+        stopwatchRunning = false;
+        updateStopwatchUI();
+        openSummaryModal();
+      });
+      document.getElementById('summaryCloseBtn').addEventListener('click', () => closeModal('summaryModal'));
+      document.getElementById('summaryNextBtn').addEventListener('click', () => {
+        closeModal('summaryModal');
+        const idx = SCHEDULE_DATES.indexOf(dbState.selectedDate);
+        if (idx < SCHEDULE_DATES.length - 1) selectSessionDate(SCHEDULE_DATES[idx + 1]);
+      });
+
+      // Export / Import
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
+      document.getElementById('importJsonInput').addEventListener('change', e => {
+        if (e.target.files?.[0]) importJsonBackup(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      // Clear session sets modal
+      document.getElementById('resetSessionBtn').addEventListener('click', () => openModal('confirmModal'));
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => closeModal('confirmModal'));
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        const carryover = getCarryoverWeights(dbState.selectedDate);
+        dbState.sessions[dbState.selectedDate] = createEmptySession(dbState.selectedDate, carryover);
+        hideRestTimer();
+        persistState();
+        renderDateControls();
+        updateStopwatchUI();
+        updateOverallProgress();
+        renderExercises();
+        closeModal('confirmModal');
+        showToast('Session cleared (weights kept)');
+      });
+    });
+  </script>
+</body>
+</html>
